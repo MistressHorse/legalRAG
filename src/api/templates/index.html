@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ЮРВЕБ КОНСАЛТИНГ</title>
+<style>
+  :root {
+    --bg: #f6f2e9;
+    --card: #fffdf8;
+    --green: #1e4d3b;
+    --green-soft: #e7efe9;
+    --text: #2b2b26;
+    --muted: #6f6d64;
+    --border: #ddd6c6;
+    --error-bg: #f7e8e4;
+    --error-text: #8a3b2a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header h1 { color: var(--green); margin: 0 0 6px; font-size: 1.9rem; }
+  header p { margin: 0 0 24px; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 1.15rem; color: var(--green); }
+  .card.dragover { border-color: var(--green); background: var(--green-soft); }
+  button.remove {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 0 4px;
+    font-size: 1.05rem;
+    line-height: 1;
+    width: auto;
+  }
+  button.remove:hover { color: var(--error-text); }
+  input[type="file"] { display: block; margin-bottom: 12px; max-width: 100%; }
+  ul.filelist { margin: 8px 0 12px; padding-left: 20px; color: var(--muted); }
+  ul.filelist li { margin: 2px 0; word-break: break-all; }
+  button {
+    font: inherit;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    cursor: pointer;
+    background: var(--green);
+    color: #fff;
+  }
+  button.secondary { background: var(--green-soft); color: var(--green); border: 1px solid var(--green); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .status { display: none; align-items: center; gap: 8px; color: var(--muted); margin-top: 12px; }
+  .status.visible { display: flex; }
+  .spinner {
+    width: 16px; height: 16px; flex: none;
+    border: 2px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error {
+    display: none;
+    background: var(--error-bg);
+    color: var(--error-text);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 12px;
+    white-space: pre-wrap;
+  }
+  .error.visible { display: block; }
+  #result {
+    display: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--green-soft);
+    border-left: 4px solid var(--green);
+    border-radius: 6px;
+    padding: 16px;
+    font-family: inherit;
+  }
+  #result.visible { display: block; }
+  .hint { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  @media (max-width: 480px) {
+    header h1 { font-size: 1.5rem; }
+    .card { padding: 14px; }
+    button { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ЮРВЕБ КОНСАЛТИНГ</h1>
+    <p>Предварительный анализ споров с маркетплейсами: загрузите PDF-документы, сервис подготовит стратегию защиты.</p>
+  </header>
+
+  <section class="card" id="uploadCard">
+    <h2>1. Документы</h2>
+    <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple>
+    <ul class="filelist" id="selectedList"></ul>
+    <div class="btnrow">
+      <button id="uploadBtn" class="secondary" disabled>Загрузить PDF</button>
+    </div>
+    <div class="hint">До 5 PDF-файлов, каждый до 20 МБ. Выберите файлы или перетащите их в эту карточку. После извлечения текста файлы удаляются.</div>
+    <ul class="filelist" id="uploadedList"></ul>
+    <div class="status" id="uploadStatus"><span class="spinner"></span><span>Загрузка и извлечение текста…</span></div>
+    <div class="error" id="uploadError"></div>
+  </section>
+
+  <section class="card">
+    <h2>2. Анализ</h2>
+    <div class="btnrow">
+      <button id="analyzeBtn" disabled>Начать анализ</button>
+    </div>
+    <div class="status" id="analyzeStatus"><span class="spinner"></span><span>Идёт юридический анализ и поиск дел, это может занять минуту…</span></div>
+    <div class="error" id="analyzeError"></div>
+  </section>
+
+  <section class="card">
+    <h2>Результат</h2>
+    <div id="result"></div>
+    <div class="hint" id="resultPlaceholder">Здесь появится предварительный юридический анализ.</div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var fileInput = document.getElementById('fileInput');
+  var uploadBtn = document.getElementById('uploadBtn');
+  var analyzeBtn = document.getElementById('analyzeBtn');
+  var selectedList = document.getElementById('selectedList');
+  var uploadedList = document.getElementById('uploadedList');
+  var uploadStatus = document.getElementById('uploadStatus');
+  var analyzeStatus = document.getElementById('analyzeStatus');
+  var uploadError = document.getElementById('uploadError');
+  var analyzeError = document.getElementById('analyzeError');
+  var result = document.getElementById('result');
+  var resultPlaceholder = document.getElementById('resultPlaceholder');
+  var busy = false;
+  var hasUploads = false;
+  var uploadedFiles = [];
+
+  function renderSelected() {
+    selectedList.textContent = '';
+    Array.prototype.forEach.call(fileInput.files, function (f, idx) {
+      var li = document.createElement('li');
+      li.textContent = f.name + ' ';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'remove';
+      btn.textContent = '×';
+      btn.title = 'Убрать из списка';
+      btn.addEventListener('click', function () {
+        var dt = new DataTransfer();
+        Array.prototype.forEach.call(fileInput.files, function (g, j) {
+          if (j !== idx) dt.items.add(g);
+        });
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event('change'));
+      });
+      li.appendChild(btn);
+      selectedList.appendChild(li);
+    });
+  }
+
+  function renderUploaded() {
+    uploadedList.textContent = '';
+    uploadedFiles.forEach(function (name) {
+      var li = document.createElement('li');
+      li.textContent = name + ' ';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'remove';
+      btn.textContent = '×';
+      btn.title = 'Удалить файл';
+      btn.addEventListener('click', function () { removeUploaded(name); });
+      li.appendChild(btn);
+      uploadedList.appendChild(li);
+    });
+    hasUploads = uploadedFiles.length > 0;
+    updateButtons();
+  }
+
+  function removeUploaded(name) {
+    if (busy) return;
+    busy = true;
+    hideError(uploadError);
+    updateButtons();
+    fetch('/files/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: name })
+    })
+      .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+      .then(function (r) {
+        if (r.ok) {
+          uploadedFiles = r.data.files || [];
+          renderUploaded();
+        } else {
+          showError(uploadError, r.data.error || 'Не удалось удалить файл.');
+        }
+      })
+      .catch(function () { showError(uploadError, 'Сервер недоступен. Повторите попытку.'); })
+      .finally(function () {
+        busy = false;
+        updateButtons();
+      });
+  }
+
+  function showError(el, message) {
+    el.textContent = message;
+    el.classList.add('visible');
+  }
+
+  function hideError(el) {
+    el.textContent = '';
+    el.classList.remove('visible');
+  }
+
+  function updateButtons() {
+    uploadBtn.disabled = busy || fileInput.files.length === 0;
+    analyzeBtn.disabled = busy || !hasUploads;
+  }
+
+  fileInput.addEventListener('change', function () {
+    renderSelected();
+    uploadedFiles = [];
+    renderUploaded();
+    hideError(uploadError);
+    updateButtons();
+  });
+
+  uploadBtn.addEventListener('click', function () {
+    if (busy || fileInput.files.length === 0) return;
+    busy = true;
+    hideError(uploadError);
+    uploadStatus.classList.add('visible');
+    updateButtons();
+
+    var form = new FormData();
+    Array.prototype.forEach.call(fileInput.files, function (f) { form.append('files', f); });
+
+    fetch('/upload', { method: 'POST', body: form })
+      .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+      .then(function (r) {
+        if (r.ok && r.data.files && r.data.files.length) {
+          uploadedFiles = r.data.files;
+          renderUploaded();
+        }
+        var problems = (r.data.errors || []).slice();
+        if (!r.ok) problems.unshift(r.data.error || 'Ошибка загрузки.');
+        if (problems.length) showError(uploadError, problems.join('\n'));
+      })
+      .catch(function () { showError(uploadError, 'Сервер недоступен. Повторите попытку.'); })
+      .finally(function () {
+        busy = false;
+        uploadStatus.classList.remove('visible');
+        updateButtons();
+      });
+  });
+
+  analyzeBtn.addEventListener('click', function () {
+    if (busy || !hasUploads) return;
+    busy = true;
+    hideError(analyzeError);
+    analyzeStatus.classList.add('visible');
+    updateButtons();
+
+    fetch('/analyze', { method: 'POST' })
+      .then(function (resp) { return resp.json().then(function (data) { return { ok: resp.ok, data: data }; }); })
+      .then(function (r) {
+        if (r.ok && typeof r.data.analysis === 'string') {
+          result.textContent = r.data.analysis;
+          result.classList.add('visible');
+          resultPlaceholder.style.display = 'none';
+        } else {
+          showError(analyzeError, r.data.error || 'Не удалось получить анализ.');
+        }
+      })
+      .catch(function () { showError(analyzeError, 'Сервер недоступен. Повторите попытку.'); })
+      .finally(function () {
+        busy = false;
+        analyzeStatus.classList.remove('visible');
+        updateButtons();
+      });
+  });
+
+  var uploadCard = document.getElementById('uploadCard');
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    uploadCard.addEventListener(ev, function (e) {
+      e.preventDefault();
+      uploadCard.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    uploadCard.addEventListener(ev, function (e) {
+      e.preventDefault();
+      uploadCard.classList.remove('dragover');
+    });
+  });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    uploadCard.classList.remove('dragover');
+    if (busy || !e.dataTransfer || !e.dataTransfer.files.length) return;
+    var dt = new DataTransfer();
+    Array.prototype.forEach.call(fileInput.files, function (f) { dt.items.add(f); });
+    Array.prototype.forEach.call(e.dataTransfer.files, function (f) { dt.items.add(f); });
+    fileInput.files = dt.files;
+    fileInput.dispatchEvent(new Event('change'));
+  });
+
+  updateButtons();
+})();
+</script>
+</body>
+</html>
