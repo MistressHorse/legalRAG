@@ -13,7 +13,6 @@ logger = logging.getLogger(__name__)
 
 OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
 API_URL = "https://api.giga.chat/v1"
-# Эндпоинты GigaChat подписаны Russian Trusted Root CA (Минцифры), которого нет в certifi.
 OAUTH_CA_BUNDLE = Path(__file__).resolve().parents[2] / "certs" / "russian_trusted_root_ca.cer"
 MODEL = "GigaChat-2-Max"
 TOKEN_MARGIN_SECONDS = 60
